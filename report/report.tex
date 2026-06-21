@@ -1,0 +1,515 @@
+\documentclass[11pt]{article}
+
+\usepackage{xetexko}
+\usepackage{fontspec}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{siunitx}
+\usepackage{seqsplit}
+
+\geometry{a4paper, top=25mm, bottom=25mm, left=25mm, right=25mm}
+
+\setmainfont{Noto Serif CJK KR}
+\setmainhangulfont{Noto Serif CJK KR}
+\setsanshangulfont{Noto Sans CJK KR}
+\setmonofont{DejaVu Sans Mono}[Scale=0.85]
+
+\captionsetup{font=small, labelsep=period, labelfont=bf}
+\setlist{itemsep=2pt, topsep=3pt}
+
+\title{5-Stage Pipelined Datapath Design}
+\author{2024040060 Minhyeok Kang}
+
+\begin{document}
+\maketitle
+
+\section{Problem Statement}
+
+single cycle datapath는 하나의 instruction이 한 사이클 
+안에서 fetch부터 write까지 모든 단계를 수행한다. 
+이 구조에서 클럭은 critical path에 종속되어 
+클럭을 높이기 어렵다.
+pipelining은 데이터패스를 여러 단계로 나누고
+각 단계 사이에 레지스터를 넣어 여러 instruction을 실행시켜
+throughput을 향상시키는 기법이다. 이때, 단계의 분리는 
+곧 직전 instruction과 직후 instruction 사이에
+의존 관계가 생기는 것이기에 pipeline hazard가 발생할 수 있다.
+
+본 과제에서는 이전 과제에서 구현한 simple datapath design을 바탕으로
+5-stage pipeline datapath를 설계하고,
+data hazard, load-use hazard, control hazard를
+해결하는 것을 목표로 한다.
+
+이를 위해 IF/ID, ID/EX, EX/MEM, MEM/WB pipeline register를 추가하고,
+forwarding unit과 hazard detection unit을 설계하였다.
+지원해야 하는 명령어는 add, addi, lw, sw, beq, blt, bge이다.
+verification은 sort.bin의 결과와,
+single cycle의 결과가 동일한지 확인하고
+동일하다면, 이어서 hazard\_test.bin으로 각
+hazard가 제대로 처리되는지 검증하였다.
+
+\section{Design Specification}
+
+\subsection{전체 구조}
+
+datapath는 5-stage로 구성되며, 인접한 두 단계 사이에 pipeline
+레지스터를 두도록 하였다.
+
+IF는 \texttt{PC\_register}의 주소로
+\texttt{Instruction\_memory}에서 instruction fetch하여 \texttt{Reg\_if\_id}에
+올리고, \texttt{next\_pc\_logic}가 다음 PC를 계산한다. ID는
+\texttt{Reg\_if\_id}의 instruction을 decoding하여 
+\texttt{Control\_unit},
+\texttt{ImmGen\_unit}, 레지스터 파일에 넣고,
+\texttt{Hazard\_detection\_unit}을 통과한 뒤 \texttt{Reg\_id\_ex}에
+올린다. EX는 \texttt{Forwarding\_unit}과 두 개의 3:1 포워딩
+mux(\texttt{mux32\_3}), \texttt{ALUSrc} mux, 
+ALU control unit, ALU로
+연산을 수행한 뒤 \texttt{Reg\_ex\_mem}에 올린다. 
+MEM은 \texttt{Data\_memory}에 접근한 뒤
+\texttt{Reg\_mem\_wb}에 올린다. WB는
+\texttt{MemToReg} mux로 값을 선택하여 레지스터 파일의 write 포트로
+넘긴다. 분기 또한 이 EX 단계에서 처리된다.
+
+\subsection{모듈 구성}
+
+설계에 사용한 모듈은 table~\ref{tab:modules}과 같다.
+
+\begin{table}[ht]
+\centering
+\caption{모듈 구성 및 역할}
+\label{tab:modules}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{모듈} & \textbf{역할} & \textbf{구분} \\
+\midrule
+\texttt{pipeline\_datapath} & top module, 5-stage pipeline datapath & 직접 구현 \\
+\texttt{pc\_register} & PC store/update(\texttt{PCWrite=0}일 경우 stall) & 제공 \\
+\texttt{next\_pc\_logic} & sequential/branch PC selection, \texttt{BranchTaken} generation & 제공 \\
+\texttt{rf} & register file & 제공 \\
+\texttt{instruction\_memory} & instruction memory & assignment6 재사용 \\
+\texttt{control\_unit} & opcode $\rightarrow$ control signal & assignment6 재사용 \\
+\texttt{immgen\_unit} & immediate value generation & assignment6 재사용 \\
+\texttt{alu\_control\_unit} & ALUOp/funct3 $\rightarrow$ ALU operation code & assignment6 재사용 \\
+\texttt{alu} & arithmetic/logical operation & assignment6 재사용 \\
+\texttt{data\_memory} & data memory & assignment6 재사용 \\
+\texttt{mux32} & 2:1 32비트 먹스 & 직접 구현 \\
+\texttt{mux32\_3} & 3:1 포워딩용 32비트 먹스 & 직접 구현 \\
+\texttt{reg\_if\_id} & IF/ID pipeline 레지스터 & 스켈레톤 기반 구현 \\
+\texttt{reg\_id\_ex} & ID/EX pipeline 레지스터 & 스켈레톤 기반 구현 \\
+\texttt{reg\_ex\_mem} & EX/MEM pipeline 레지스터 & 스켈레톤 기반 구현 \\
+\texttt{reg\_mem\_wb} & MEM/WB pipeline 레지스터 & 스켈레톤 기반 구현 \\
+\texttt{hazard\_detection\_unit} & stall/초기화 신호 생성 & 스켈레톤 기반 구현 \\
+\texttt{forwarding\_unit} & 포워딩 신호 생성 & 스켈레톤 기반 구현 \\
+\texttt{tb\_pipeline\_datapath} & 테스트벤치 & 직접 구현 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{포워딩 인코딩}
+
+포워딩 신호 인코딩은 table ~\ref{tab:fwd}과 같다.
+
+\begin{table}[ht]
+\centering
+\caption{포워딩 신호 인코딩}
+\label{tab:fwd}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{신호 값} & \textbf{소스} & \textbf{의미} \\
+\midrule
+\texttt{2'b00} & ID/EX 레지스터 & 포워딩 없음(레지스터 파일 값) \\
+\texttt{2'b10} & EX/MEM 레지스터 & 직전 ALU 결과 포워딩(EX 해저드) \\
+\texttt{2'b01} & MEM/WB 레지스터 & 그 이전 결과/메모리 읽기(MEM 해저드) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{instruction}
+
+instruction은 \texttt{add}, \texttt{addi}, \texttt{lw},
+\texttt{sw}, \texttt{beq}, \texttt{blt}, \texttt{bge}이다.
+\texttt{sort.bin}은 \texttt{\{addi, lw, sw, beq, blt, bge\}}를,
+\texttt{hazard\_test.bin}은 \texttt{\{add, addi, lw, sw, beq\}}를 
+사용함을 확인했다.
+
+다만, funct 디코딩을 위해 제어 로직은 
+\texttt{sub}, \texttt{and}, \texttt{or}(R-type), 
+\texttt{bne}도 decode할 수 있어야 한다.
+R-type은 \texttt{Control\_unit}은 
+opcode \texttt{0110011}일 때
+\texttt{ALUOp=2'b10}을 내고, 
+\texttt{ALU\_control\_unit}은 funct3와
+\texttt{instr[30]}(funct7[5])으로 
+\texttt{add}/\texttt{sub}(funct3=000),
+\texttt{and}(111), \texttt{or}(110)를 구분한다. 
+branch는 opcode \texttt{1100011}일 때
+\texttt{ALUOp=2'b01}을 내고, funct3로
+\texttt{beq}/\texttt{bne}(000/001, SUB의 Z flag 사용)와
+\texttt{blt}/\texttt{bge}(100/101, SLT 사용)를 구분한다.
+
+\section{Implementation}
+
+\subsection{Hazard 처리 방식}
+
+\subsubsection{Data Hazard}
+
+포워딩 unit은 ID/EX의 operand 레지스터를
+EX/MEM과 MEM/WB의 destination register와 비교해서
+ForwardA(Rs1), ForwardB(Rs2)를 combinational logic으로 결정한다. 
+비교 결과, EX/MEM과 일치하면 \texttt{2'b10},
+MEM/WB와 일치하면 \texttt{2'b01},
+둘 다 아니라면 \texttt{2'b00}을 낸다.
+
+EX/MEM과 MEM/WB가 같은 레지스터에 기록하는 경우에는
+더 최근 값인 EX/MEM을 써야 하기에,
+if-else로 EX/MEM을 먼저 확인한다.
+destination이 x0일 경우는 무시해야 하기에 \texttt{RegisterRd != 0}를
+확인한다.
+
+ForwardB는 분기 비교와 store 데이터에도 쓰이기에 
+\texttt{fwd\_rData2}를 \texttt{Reg\_ex\_mem}의 
+store 입력에 연결해 두었다.
+
+\subsubsection{load-use Hazard}
+
+\texttt{lw}값은 MEM 단계가 끝나야 나오기에 포워딩만으로는
+부족하고, stall하는 게 필요하다.
+Hazard detection unit은
+ID/EX에 \texttt{MemRead=1}인 \texttt{lw}가 있고
+그 destination이 IF/ID의 Rs1이나 Rs2와 겹칠 때 이를 잡아낸다.
+검출되면 \texttt{PCWrite=0},
+\texttt{IF\_IDWrite=0}으로 PC와 IF/ID를 한 cycle stall하고,
+\texttt{ID\_EX\_Flush=1}로 EX에 0을 넣는다.
+
+stall이 끝나면 \texttt{lw}가 MEM/WB에 도달해, load된 값이 MEM/WB
+포워딩(\texttt{2'b01})으로 다음 instruction에 전달된다.
+
+\subsubsection{Control Hazard}
+
+분기 발생 여부는 EX 단계의 \texttt{next\_pc\_logic}에서 
+\texttt{BranchTaken} 신호로 결정된다. 
+분기 명령어가 EX 단계에 도달했을 때,
+직후 두 instruction은 이미 IF/ID와 ID/EX 단계에 진입해 있다. 
+따라서 분기가 taken될 경우,
+\texttt{IF\_ID\_Flush=1} 및 \texttt{ID\_EX\_Flush=1}으로 
+잘못 fetch된 두 instruction을 flush하고, 
+PC를 \texttt{next\_pc\_logic}이
+계산한 분기 target address로 업데이트한다.
+
+\subsection{ Necessity of Stalls in Load-Use Hazards}
+
+데이터 포워딩은 직전 instruction의 연산 결과가
+이미 준비되어 있을 때만 적용 가능하다.
+일반적인 R-type instruction이나 \texttt{addi}의 경우,
+EX 단계가 끝날 때 ALU 연산 결과가 확정된다. 
+즉, 직후 instruction이 EX 단계에 진입할 때,
+EX/MEM 파이프라인 레지스터에서 데이터를 포워딩받을 수 있어,
+파이프라인 stall 없이 해결할 수 있는 것이다.
+
+\texttt{lw} instruction의 경우, 메모리에서 로드된 데이터는 
+MEM 단계가 끝나야만 준비된다. 
+즉, \texttt{lw} 바로 뒤따르는 명령어가 
+EX 단계에 진입하는 클럭 사이클에는
+\texttt{lw}가 여전히 MEM 단계를 수행 중이므로 
+필요한 데이터가 아직 존재하지 않는다.
+
+이 hazard는 hazard detection unit과 
+forwarding unit으로 해결할 수 있다.
+hazard detection unit은 \texttt{ID\_EX\_MemRead}가 1이고 
+EX stage \texttt{lw}의 dest 레지스터를 
+ID 단계 instruction이 \texttt{Rs1}/\texttt{Rs2}로 읽을 때
+이를 검출한다.
+이 경우 \texttt{PCWrite}와 \texttt{IF\_IDWrite}를 
+0으로 묶어 직후 instruction을 ID 단계에 묶고,
+\texttt{ID\_EX\_Flush}를 1로 두어 EX 단계의 컨트롤에 0을 넣는다.
+
+한 사이클 stall이 지나면 \texttt{lw}는 MEM/WB로 넘어가 
+로드 데이터가 확정되고,
+같은 사이클에 직후 명령어가 EX 단계로 들어온다.
+이때 forwarding unit은 \texttt{MEM\_WB\_RegisterRd}와 
+\texttt{ID\_EX\_RegisterRs}가
+동일한지 확인하고 \texttt{ForwardA}/\texttt{ForwardB}를 
+\texttt{2'b01}로 설정하여,
+결과를 EX 단계 ALU 입력으로 바로 전달하는 방식으로
+해당 시점에 forwarding이 값을 EX로 끌어와 hazard 해결한다.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.5\linewidth]{use-load-data-hazard.png}
+\caption{load-use data hazard 예시. \texttt{lw}가 cycle4의 MEM
+단계에서 데이터를 읽어오는 시점과 직후 \texttt{add}가 같은 cycle4의
+EX 단계에서 \texttt{x9}를 필요로 하는 시점이 겹쳐, 포워딩만으로는
+해결할 수 없고 1 cycle stall이 필요함을 보인다.}
+\label{fig:use-load-data-hazard}
+\end{figure}
+
+
+figure~\ref{fig:use-load-data-hazard}에서, \texttt{add} 명령어는 
+cycle4의 EX 단계에서 \texttt{x9}가 필요하지만,
+\texttt{lw}가 메모리에서 데이터를 읽어오는 시점은 동일한 cycle4기에 
+타이밍상 데이터 종속성을 해결할 수 없다. 
+파이프라인에서 데이터를 직전 instruction으로 전달할 수 없기에, 
+반드시 1 cycle 동안 파이프라인을 stall시켜서
+\texttt{add}가 EX 단계 자체에 들어오지 못하게 해야 한다.
+
+이렇게 한 사이클을 stall하면, \texttt{lw}가 MEM/WB 단계로
+넘어가는 사이클에 \texttt{add}가 
+EX 단계를 수행하게 되어 MEM/WB 포워딩 로직으로 값을 받을 수 있다. 
+즉, Load-Use Data Hazard는 포워딩과 함께 1 cycle stall이 필요하다.
+
+\subsection{Selective Flushing of Pipeline Registers}
+
+본 과제에서는 branch resolution이 EX 단계에서 이루어진다.
+분기가 taken될 경우, branch instruction 직후에
+fetch되어 현재 if/id와 id/ex 파이프라인 레지스터에 위치한 
+두 개의 instruction이 flush되어야 한다.
+if/id flush는 id단계의 instruction을 NOP로 변환,
+id/ex flush는 ex단계로 들어가는 instruction의
+모든 control signal을 0으로 한다.
+
+EX/MEM, MEM/WB 파이프라인 레지스터에 이미 도달한 instruction들은
+EX단계를 통과한 instruction들이기에 stall이나 초기화 할 필요가 없다. 
+그렇기에 EX/MEM, MEM/WB는 reset 때에만 초기화되도록 하였으며, 
+별도의 flush나 stall control 포트를 할당하지 않았다.
+
+
+\subsection{Discuss Branch Decision}
+
+ID 단계에서 branch resolution를 한다면 IF/ID만 flush가 필요하다.
+branch resolution이 한 단계 빨라지면, flush하는 instruction은
+if/id flush 하나로 줄어든다.
+
+다만, ID 단계에 branch resolution 로직과 주소 연산까지 추가해야 하며, 
+이에 더해 branch operand에 대한 새로운 Data Hazard가 생긴다.
+직전 instruction의 ALU 결과나 직전 \texttt{lw}의 결과를
+ID에서 비교해야 한다면, ID용 추가 포워딩 등이 필요할 수 있다.
+본 과제에선 EX branch resolution을
+하였기에 2 cycle penalty를 사용한다.
+
+\section{Verification}
+
+iverilog로 verification을 진행하였다. 
+컴파일 시 \texttt{-DHAZARD} 매크로로 테스트벤치와 
+메모리 모듈의 \texttt{\$readmem} 대상 파일을 동적으로 
+변경하는 방식으로 진행하였다.
+
+\subsection{sort.bin 실행 결과}
+
+pipeline은 single cycle과 동일한 결과를 내야 하기에 
+같은 입력에 대해 최종적으로 같은 
+데이터 메모리 \& 레지스터파일 상태가 되어야 한다. 
+이때, 소요되는 시간만 달라져야 한다.
+
+table~\ref{tab:sort}은 single cycle과 pipeline의 
+데이터 메모리 결과이다. 레지스터 파일 또한 
+\texttt{x5=20, x6=5, x11=5, x13=1, x14=1, x15=4}로 일치하였다.
+
+\begin{table}[ht]
+\centering
+\caption{정렬 결과 비교(데이터 메모리)}
+\label{tab:sort}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{주소} & \textbf{단일 사이클} & \textbf{pipeline} \\
+\midrule
+dmem[0] (0x00) & 1  & 1 \\
+dmem[1] (0x04) & 5  & 5 \\
+dmem[2] (0x08) & 8  & 8 \\
+dmem[3] (0x0c) & 10 & 10\\
+dmem[4] (0x10) & 20 & 20\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{cycle 수 비교}
+
+두 datapath 모두 \SI{10}{ns} clock으로 시뮬레이션하였으며,
+정렬이 끝나고 프로그램이 마지막 검증 loop(\texttt{x5}에 정렬값을 다시
+읽어들이는 무한 loop, PC=0x48$\sim$0x5c)에 처음으로 진입하는 시점까지
+소요된 cycle 수를 측정하였다. 결과는 table~\ref{tab:cycle}와 같다.
+
+\begin{table}[ht]
+\centering
+\caption{정렬 완료까지 소요 cycle 수 비교}
+\label{tab:cycle}
+\small
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{항목} & \textbf{cycle 수} \\
+\midrule
+단일 사이클(CPI=1, 동적 명령어 수) & 111 \\
+pipeline(측정값) & 167 \\
+\midrule
+\quad pipeline fill(IF$\sim$WB 채움) & +4 \\
+\quad load-use stall & +10 \\
+\quad branch flush penalty(taken branch $\approx$21회 $\times$ 2) & +42 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+단일 사이클은 CPI가 1이므로 동적 명령어 수와 cycle 수가 같은 111
+cycle에 정렬을 마쳤고, pipeline은 167 cycle이 걸려 56 cycle의 추가
+overhead가 발생하였다. 이 overhead는 파이프라인을 채우는 4 cycle,
+load-use 해저드로 인한 stall 10 cycle, 그리고 정렬 loop의 잦은 분기에서
+발생한 flush penalty 42 cycle($\approx$21회의 taken branch $\times$ 2
+cycle)의 합($4+10+42=56$)과 정확히 일치한다. 즉 본 정렬 프로그램에서
+pipeline의 유효 CPI는 약 $167/111\approx1.50$으로, 분기가 많은
+프로그램 특성상 control 해저드 penalty가 overhead의 대부분을 차지한다.
+
+pipeline은 critical path를 줄여 clock frequency를 높이는 것이 목적이다.
+하지만 시뮬레이션은 단계별 시간 지연을 반영하지 않아
+frequency 이득이 나타나지 않는다.
+결국 동일 clock 환경에서 pipeline이 오히려
+더 많은 cycle을 소모하는 것은,
+앞서 분석한 hazard overhead만이 결과에 반영되었기 때문이다.
+
+\subsection{hazard\_test.bin 실행 결과}
+
+테스트는 17개 instruction으로 구성되며,
+입력 \texttt{hazard\_data.hex}은
+\texttt{mem[0]=9}를 가진다.
+각 instruction의 hazard와 결과는
+table~\ref{tab:haz}와 같다.
+
+\begin{table}[ht]
+\centering
+\caption{hazard\_test.bin instruction별 검증 결과}
+\label{tab:haz}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}ccclp{4.2cm}c@{}}
+\toprule
+\textbf{\#} & \textbf{PC} & \textbf{machine code} & \textbf{instruction} & \textbf{hazard} & \textbf{결과} \\
+\midrule
+0  & 0x00 & \texttt{00500093} & \texttt{addi x1,x0,5}    & ---                       & x1=5 \\
+1  & 0x04 & \texttt{00700113} & \texttt{addi x2,x0,7}    & ---                       & x2=7 \\
+2  & 0x08 & \texttt{002081b3} & \texttt{add x3,x1,x2}    & x1=MEM/WB, x2=EX/MEM 포워딩 & x3=12 \\
+3  & 0x0c & \texttt{00118233} & \texttt{add x4,x3,x1}    & x3=EX/MEM 포워딩           & x4=17 \\
+4  & 0x10 & \texttt{00218333} & \texttt{add x6,x3,x2}    & x3=MEM/WB 포워딩           & x6=19 \\
+5  & 0x14 & \texttt{00100393} & \texttt{addi x7,x0,1}    & ---                       & x7=1 \\
+6  & 0x18 & \texttt{00238393} & \texttt{addi x7,x7,2}    & x7=EX/MEM 포워딩           & x7=3 \\
+7  & 0x1c & \texttt{00138433} & \texttt{add x8,x7,x1}    & x7=EX/MEM 포워딩           & x8=8 \\
+8  & 0x20 & \texttt{00000513} & \texttt{addi x10,x0,0}   & ---                       & x10=0 \\
+9  & 0x24 & \texttt{00052483} & \texttt{lw x9,0(x10)}    & ---                       & x9=9 \\
+10 & 0x28 & \texttt{001485b3} & \texttt{add x11,x9,x1}   & load-use stall+MEM/WB 포워딩 & x11=14 \\
+11 & 0x2c & \texttt{00108463} & \texttt{beq x1,x1,8}     & control hazard (taken)    & flush \\
+12 & 0x30 & \texttt{00152423} & \texttt{sw x1,8(x10)}    & 분기로 flush              & mem[2] 미기록 \\
+13 & 0x34 & \texttt{02a00613} & \texttt{addi x12,x0,42}  & 분기 타깃                 & x12=42 \\
+14 & 0x38 & \texttt{03700693} & \texttt{addi x13,x0,55}  & ---                       & x13=55 \\
+15 & 0x3c & \texttt{00d52223} & \texttt{sw x13,4(x10)}   & ---                       & mem[1]=55 \\
+16 & 0x40 & \texttt{00000063} & \texttt{beq x0,x0,0}     & 종료                     &  \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+최종 레지스터 값은 모두 기대값과 일치하였으며,
+최종 데이터 메모리는 \texttt{mem[0]=9}(초기값, \texttt{lw}가 읽음),
+\texttt{mem[1]=55}(\#15), \texttt{mem[2]=0}(\#12이 flush되어 미기록)이다.
+
+\subsubsection{Data Forwarding}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.82\linewidth]{waveform_dataforwarding.png}
+\caption{data forwarding waveform(0$\sim$118ns). \texttt{PC}가 0x00에서
+0x28까지 stall 없이 한 클럭에 한 instruction씩 진행한다. \texttt{add x3}이
+EX에 있는 t=45ns에서 \texttt{ForwardA=01}(MEM/WB$\leftarrow$x1)과
+\texttt{ForwardB=10}(EX/MEM$\leftarrow$x2)이 동시에 활성화되어
+\texttt{alu\_out=12}가 나온다.}
+\label{fig:fwd}
+\end{figure}
+
+figure~\ref{fig:fwd}와 같이, t=55/65/85/95ns의 \texttt{ForwardA}
+값(\texttt{10}/\texttt{01}/\texttt{10}/\texttt{10})과 \texttt{alu\_out}
+값(17, 19, 3, 8)이 정확히 일치한다. EX hazard(\texttt{10})와 
+MEM hazard(\texttt{01})의 판정 및 그 우선순위가
+waveform에서 직접 확인된다. 특히, \texttt{add x3}은 바로 앞 두
+instruction(\texttt{addi x1}, \texttt{addi x2})에 모두 의존하는데, 더 최근의
+\texttt{x2}는 EX/MEM(\texttt{10})에서, 한 칸 더 앞선 \texttt{x1}은
+MEM/WB(\texttt{01})에서 각각 포워딩되어 EX hazard 우선순위가 정확히
+동작함을 보인다. 모든 경우에 stall 없이 올바른 값이 나왔다.
+
+\subsubsection{load-use stall \& forwarding}
+
+t=115ns에 \texttt{lw x9}가 EX에 있어 load-use가 검출되면
+\texttt{PCWrite=0}, \texttt{IF\_IDWrite=0}, \texttt{ID\_EX\_Flush=1}이
+동시에 활성화되어 PC가 0x2c에서 한 cycle 유지되고, stall 풀린 직후
+t=135ns에 FwdA=01(MEM/WB)로 \texttt{x9=9}가 공급되어 \texttt{x11=14}가
+산출된다.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.82\linewidth]{waveform_load_use_stall.png}
+\caption{load-use stall waveform(108$\sim$160ns). \texttt{lw x9}가 EX에
+있어 \texttt{idex\_MemRead=1}인 t=115ns에 \texttt{PCWrite}와
+\texttt{IF\_IDWrite}가 0으로 떨어지고 \texttt{ID\_EX\_Flush}가 1로
+올라간다. 그 결과 \texttt{PC}가 0x2c에서 한 cycle(t=115, 125ns) 더
+유지되고, \texttt{ifid\_instr}도 \texttt{add x11}을 그대로 유지한다.}
+\label{fig:loaduse}
+\end{figure}
+
+figure~\ref{fig:loaduse}에서 stall 해제 직후 t=135ns에
+\texttt{ForwardA=01}(MEM/WB)로 메모리에서 가져온 값 \texttt{x9=9}가
+포워딩으로 전해져 \texttt{alu\_out=14}가 만들어짐을 확인할 수 있다.
+\texttt{t=115000}에 PC와 IF/ID가 유지되어
+PC가 0x2c에 한 cycle 더 머무르고
+(\texttt{t=115000}, \texttt{t=125000}),
+\texttt{ID\_EX\_Flush=1}로 EX의 control에 0이 들어간다.
+한 cycle 뒤 적재값이 포워딩으로 공급되어
+\texttt{x11=9+5=14}가 정확히 계산되었다.
+
+\subsubsection{control hazard flush}
+
+t=145ns에서 \texttt{beq x1,x1}이 EX에서 성립하면 
+BranchTaken=1과 함께
+\texttt{IF\_ID\_Flush=1},
+\texttt{ID\_EX\_Flush=1}이 활성화되고,
+다음 cycle인 t=155ns에 IF/ID의 명령어가
+NOP(\texttt{0x00000000})으로 flush된다.
+t=165ns부터 branch target인 \texttt{addi x12}가 다시 제대로
+fetch되어 t=175ns에 EX 단계에서 \texttt{alu\_out=42}를 낸다.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.82\linewidth]{waveform_flush.png}
+\caption{control hazard flush waveform(108$\sim$190ns). t=145ns에서
+\texttt{idex\_Branch=1}과 \texttt{alu\_Z=1}(x1==x1이므로 SUB 결과
+0)로 \texttt{BranchTaken=1}이 되고, 동시에 \texttt{IF\_ID\_Flush=1}과
+\texttt{ID\_EX\_Flush=1}이 한 클럭 폭(145$\sim$155ns)으로 활성화된다.
+다음 클럭(t=155ns)에서 \texttt{ifid\_instr}가 \texttt{0x00000000}(NOP)으로
+바뀌어 잘못 fetch \texttt{sw x1}가 초기화된다.}
+\label{fig:flush}
+\end{figure}
+
+\texttt{beq x1,x1,8}은 항상 true이고, 
+target address는 \texttt{0x2c+8=0x34}이다.
+figure~\ref{fig:flush}에서 branch 전후 모두에서
+\texttt{exmem\_MemWrite=0}이 유지되어 메모리 write가 한 번도
+일어나지 않기에 \texttt{mem[2]}는 0으로 유지된다.
+\texttt{alu\_out}이 42(\texttt{addi x12})와 
+55(\texttt{addi x13}) 차례로 나오며, 
+파이프라인이 다시 정상적으로 동작한다.
+
+잘못 fetch된 \texttt{sw x1,8(x10)}에서 flush가
+정상적으로 이루어지지 않았다면 \texttt{x1=5}가 기록되어
+\texttt{mem[2]=5}가 되었겠지만, 실제로는 메모리 write가 일어나지 않아
+\texttt{mem[2]=0}이 나왔다.
+이에 더해, target address의 \texttt{addi x12}부터 
+올바른 파이프라인 진행이 이어져
+\texttt{x12=42}, \texttt{x13=55}, \texttt{mem[1]=55}가 나온다.
+
+\section*{Acknowledgement}
+본 과제의 설계 및 보고서 작성에 \href{https://cursor.com/help/ai-features/tab}{\seqsplit{Cursor}}의 인라인 자동완성 기능을 활용하였습니다. 본 과제의 단순 코드 구현에는 \href{https://claude.ai/}{\seqsplit{Claude-4.7-Opus-(max)}, \seqsplit{Claude-4.8-Opus-(max)}}, \seqsplit{Claude-fable-5-(xHigh)} 모델을 활용하였습니다.
+
+\end{document}

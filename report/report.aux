@@ -1,0 +1,45 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand*\HyPL@Entry[1]{}
+\HyPL@Entry{0<</S/D>>}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Problem Statement}{1}{section.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Design Specification}{1}{section.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.1}전체 구조}{1}{subsection.2.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.2}모듈 구성}{1}{subsection.2.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.3}포워딩 인코딩}{1}{subsection.2.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {2.4}instruction}{1}{subsection.2.4}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces 모듈 구성 및 역할}}{2}{table.caption.1}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{tab:modules}{{1}{2}{모듈 구성 및 역할}{table.caption.1}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces 포워딩 신호 인코딩}}{2}{table.caption.2}\protected@file@percent }
+\newlabel{tab:fwd}{{2}{2}{포워딩 신호 인코딩}{table.caption.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}Implementation}{2}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.1}Hazard 처리 방식}{2}{subsection.3.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.1.1}Data Hazard}{2}{subsubsection.3.1.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.1.2}load-use Hazard}{3}{subsubsection.3.1.2}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {3.1.3}Control Hazard}{3}{subsubsection.3.1.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.2} Necessity of Stalls in Load-Use Hazards}{3}{subsection.3.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces load-use data hazard 예시. \texttt  {lw}가 cycle4의 MEM 단계에서 데이터를 읽어오는 시점과 직후 \texttt  {add}가 같은 cycle4의 EX 단계에서 \texttt  {x9}를 필요로 하는 시점이 겹쳐, 포워딩만으로는 해결할 수 없고 1 cycle stall이 필요함을 보인다.}}{3}{figure.caption.3}\protected@file@percent }
+\newlabel{fig:use-load-data-hazard}{{1}{3}{load-use data hazard 예시. \texttt {lw}가 cycle4의 MEM 단계에서 데이터를 읽어오는 시점과 직후 \texttt {add}가 같은 cycle4의 EX 단계에서 \texttt {x9}를 필요로 하는 시점이 겹쳐, 포워딩만으로는 해결할 수 없고 1 cycle stall이 필요함을 보인다}{figure.caption.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.3}Selective Flushing of Pipeline Registers}{4}{subsection.3.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {3.4}Discuss Branch Decision}{4}{subsection.3.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Verification}{4}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.1}sort.bin 실행 결과}{4}{subsection.4.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces 정렬 결과 비교(데이터 메모리)}}{4}{table.caption.4}\protected@file@percent }
+\newlabel{tab:sort}{{3}{4}{정렬 결과 비교(데이터 메모리)}{table.caption.4}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {4.1.1}cycle 수 비교}{4}{subsubsection.4.1.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces 정렬 완료까지 소요 cycle 수 비교}}{5}{table.caption.5}\protected@file@percent }
+\newlabel{tab:cycle}{{4}{5}{정렬 완료까지 소요 cycle 수 비교}{table.caption.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {4.2}hazard\_test.bin 실행 결과}{5}{subsection.4.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces hazard\_test.bin instruction별 검증 결과}}{5}{table.caption.6}\protected@file@percent }
+\newlabel{tab:haz}{{5}{5}{hazard\_test.bin instruction별 검증 결과}{table.caption.6}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {4.2.1}Data Forwarding}{5}{subsubsection.4.2.1}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces data forwarding waveform(0$\sim $118ns). \texttt  {PC}가 0x00에서 0x28까지 stall 없이 한 클럭에 한 instruction씩 진행한다. \texttt  {add x3}이 EX에 있는 t=45ns에서 \texttt  {ForwardA=01}(MEM/WB$\leftarrow $x1)과 \texttt  {ForwardB=10}(EX/MEM$\leftarrow $x2)이 동시에 활성화되어 \texttt  {alu\_out=12}가 나온다.}}{6}{figure.caption.7}\protected@file@percent }
+\newlabel{fig:fwd}{{2}{6}{data forwarding waveform(0$\sim $118ns). \texttt {PC}가 0x00에서 0x28까지 stall 없이 한 클럭에 한 instruction씩 진행한다. \texttt {add x3}이 EX에 있는 t=45ns에서 \texttt {ForwardA=01}(MEM/WB$\leftarrow $x1)과 \texttt {ForwardB=10}(EX/MEM$\leftarrow $x2)이 동시에 활성화되어 \texttt {alu\_out=12}가 나온다}{figure.caption.7}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {4.2.2}load-use stall \& forwarding}{6}{subsubsection.4.2.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces load-use stall waveform(108$\sim $160ns). \texttt  {lw x9}가 EX에 있어 \texttt  {idex\_MemRead=1}인 t=115ns에 \texttt  {PCWrite}와 \texttt  {IF\_IDWrite}가 0으로 떨어지고 \texttt  {ID\_EX\_Flush}가 1로 올라간다. 그 결과 \texttt  {PC}가 0x2c에서 한 cycle(t=115, 125ns) 더 유지되고, \texttt  {ifid\_instr}도 \texttt  {add x11}을 그대로 유지한다.}}{6}{figure.caption.8}\protected@file@percent }
+\newlabel{fig:loaduse}{{3}{6}{load-use stall waveform(108$\sim $160ns). \texttt {lw x9}가 EX에 있어 \texttt {idex\_MemRead=1}인 t=115ns에 \texttt {PCWrite}와 \texttt {IF\_IDWrite}가 0으로 떨어지고 \texttt {ID\_EX\_Flush}가 1로 올라간다. 그 결과 \texttt {PC}가 0x2c에서 한 cycle(t=115, 125ns) 더 유지되고, \texttt {ifid\_instr}도 \texttt {add x11}을 그대로 유지한다}{figure.caption.8}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {4.2.3}control hazard flush}{6}{subsubsection.4.2.3}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces control hazard flush waveform(108$\sim $190ns). t=145ns에서 \texttt  {idex\_Branch=1}과 \texttt  {alu\_Z=1}(x1==x1이므로 SUB 결과 0)로 \texttt  {BranchTaken=1}이 되고, 동시에 \texttt  {IF\_ID\_Flush=1}과 \texttt  {ID\_EX\_Flush=1}이 한 클럭 폭(145$\sim $155ns)으로 활성화된다. 다음 클럭(t=155ns)에서 \texttt  {ifid\_instr}가 \texttt  {0x00000000}(NOP)으로 바뀌어 잘못 fetch \texttt  {sw x1}가 초기화된다.}}{7}{figure.caption.9}\protected@file@percent }
+\newlabel{fig:flush}{{4}{7}{control hazard flush waveform(108$\sim $190ns). t=145ns에서 \texttt {idex\_Branch=1}과 \texttt {alu\_Z=1}(x1==x1이므로 SUB 결과 0)로 \texttt {BranchTaken=1}이 되고, 동시에 \texttt {IF\_ID\_Flush=1}과 \texttt {ID\_EX\_Flush=1}이 한 클럭 폭(145$\sim $155ns)으로 활성화된다. 다음 클럭(t=155ns)에서 \texttt {ifid\_instr}가 \texttt {0x00000000}(NOP)으로 바뀌어 잘못 fetch \texttt {sw x1}가 초기화된다}{figure.caption.9}{}}
+\gdef \@abspage@last{7}

@@ -1,0 +1,85 @@
+[*]
+[*] datapath.gtkw
+[*]
+[dumpfile] "waveform.vcd"
+[savefile] "datapath.gtkw"
+[timestart] 0
+[size] 1920 1080
+[pos] -1 -1
+[treeopen] tb_datapath.
+[treeopen] tb_datapath.dut.
+[sst_width] 260
+[signals_width] 320
+[sst_expanded] 1
+[sst_vpaned_height] 420
+@200
+-Clock / Reset
+@28
+tb_datapath.clk
+tb_datapath.reset_n
+@200
+-Fetch
+@22
+tb_datapath.dut.PC[31:0]
+tb_datapath.dut.next_PC[31:0]
+tb_datapath.dut.instruction[31:0]
+@200
+-Decode
+@22
+tb_datapath.dut.opcode[6:0]
+tb_datapath.dut.funct3[2:0]
+tb_datapath.dut.rs1[4:0]
+tb_datapath.dut.rs2[4:0]
+tb_datapath.dut.rd[4:0]
+tb_datapath.dut.imm[31:0]
+@200
+-Control
+@28
+tb_datapath.dut.Branch
+tb_datapath.dut.MemRead
+tb_datapath.dut.MemWrite
+tb_datapath.dut.MemToReg
+tb_datapath.dut.ALUSrc
+tb_datapath.dut.RegWrite
+@22
+tb_datapath.dut.ALUOp[1:0]
+tb_datapath.dut.ALU_opcode[3:0]
+@200
+-Execute
+@22
+tb_datapath.dut.reg_rdata1[31:0]
+tb_datapath.dut.alu_b[31:0]
+tb_datapath.dut.alu_out[31:0]
+@28
+tb_datapath.dut.alu_Z
+tb_datapath.dut.alu_N
+tb_datapath.dut.alu_C
+tb_datapath.dut.alu_V
+@200
+-Memory / Write-back
+@22
+tb_datapath.dut.reg_rdata2[31:0]
+tb_datapath.dut.mem_rdata[31:0]
+tb_datapath.dut.wb_data[31:0]
+@200
+-Data memory
+@22
+tb_datapath.dut.u_dmem.mem[0][31:0]
+tb_datapath.dut.u_dmem.mem[1][31:0]
+tb_datapath.dut.u_dmem.mem[2][31:0]
+tb_datapath.dut.u_dmem.mem[3][31:0]
+tb_datapath.dut.u_dmem.mem[4][31:0]
+@200
+-Register file
+@22
+tb_datapath.dut.u_rf.regs[5][31:0]
+tb_datapath.dut.u_rf.regs[6][31:0]
+tb_datapath.dut.u_rf.regs[7][31:0]
+tb_datapath.dut.u_rf.regs[10][31:0]
+tb_datapath.dut.u_rf.regs[11][31:0]
+tb_datapath.dut.u_rf.regs[12][31:0]
+tb_datapath.dut.u_rf.regs[13][31:0]
+tb_datapath.dut.u_rf.regs[14][31:0]
+tb_datapath.dut.u_rf.regs[15][31:0]
+[pattern_trace] 1
+[pattern_trace] 0

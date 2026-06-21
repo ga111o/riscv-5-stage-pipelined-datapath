@@ -1,0 +1,58 @@
+[*] GTKWave save file for hazard_test.bin verification
+[*] Load with: File -> Read Save File (after opening waveform.vcd)
+[dumpfile] "waveform.vcd"
+[timestart] 100000
+[size] 1900 1000
+[pos] -1 -1
+*-16.0 125000 145000 155000 165000
+[treeopen] tb_pipeline_datapath.
+[treeopen] tb_pipeline_datapath.dut.
+[sst_width] 280
+[signals_width] 250
+[sst_expanded] 1
+[sst_vpaned_height] 300
+@200
+-=== clock / PC / instr ===
+@28
+tb_pipeline_datapath.clk
+tb_pipeline_datapath.reset_n
+@22
+tb_pipeline_datapath.dut.PC[31:0]
+tb_pipeline_datapath.dut.ifid_instr[31:0]
+@200
+-=== (A) data forwarding ===
+@22
+tb_pipeline_datapath.dut.idex_rs1[4:0]
+tb_pipeline_datapath.dut.idex_rs2[4:0]
+tb_pipeline_datapath.dut.exmem_rd[4:0]
+@28
+tb_pipeline_datapath.dut.exmem_RegWrite
+@22
+tb_pipeline_datapath.dut.memwb_rd[4:0]
+@28
+tb_pipeline_datapath.dut.memwb_RegWrite
+tb_pipeline_datapath.dut.ForwardA[1:0]
+tb_pipeline_datapath.dut.ForwardB[1:0]
+@24
+tb_pipeline_datapath.dut.alu_A[31:0]
+tb_pipeline_datapath.dut.alu_B[31:0]
+tb_pipeline_datapath.dut.alu_out[31:0]
+@200
+-=== (B) load-use stall ===
+@28
+tb_pipeline_datapath.dut.idex_MemRead
+tb_pipeline_datapath.dut.PCWrite
+tb_pipeline_datapath.dut.IF_IDWrite
+tb_pipeline_datapath.dut.ID_EX_Flush
+@200
+-=== (C) control hazard / branch flush ===
+@28
+tb_pipeline_datapath.dut.idex_Branch
+tb_pipeline_datapath.dut.alu_Z
+tb_pipeline_datapath.dut.BranchTaken
+tb_pipeline_datapath.dut.IF_ID_Flush
+tb_pipeline_datapath.dut.exmem_MemWrite
+@24
+tb_pipeline_datapath.dut.exmem_alu_out[31:0]
+[pattern_trace] 1
+[pattern_trace] 0
